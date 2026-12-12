@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "author": "Harmony-NG Community",
   "description": "Move a MantelMount MM860 TV mount to its saved positions (Home, M1-M9), jog it and save positions, over the local network (UDP port 81).",
-  "homepage": "https://github.com/shiftylilbastrd/harmony-ng-plugin-mantelmount",
+  "homepage": "https://github.com/shiftylilbastrd/HarmonyNG-plugins",
   "min_harmony_version": "4.0.0",
   "entrypoint": "bin/mantelmount_udp",
   "files": [

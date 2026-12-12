@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "author": "Harmony-NG Community",
   "description": "Volume up/down and set-volume for Sonos players that refuse the relative volume call (the Arc, error 803). Reads the volume, then sets it.",
-  "homepage": "https://github.com/shiftylilbastrd/harmony-ng-plugin-mantelmount",
+  "homepage": "https://github.com/shiftylilbastrd/HarmonyNG-plugins",
   "min_harmony_version": "4.0.0",
   "entrypoint": "bin/sonos_volume",
   "files": [
