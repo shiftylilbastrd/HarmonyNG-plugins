@@ -22,6 +22,8 @@ jobs:
         run: |
           gcc -Wall -Werror -I upstream/common mantelmount-udp/mantelmount_udp.c -o /tmp/mm_host
           python3 mantelmount-udp/test_fake_mount.py /tmp/mm_host /tmp/mm_work
+          gcc -Wall -Werror -I upstream/common sonos-volume/sonos_volume.c -o /tmp/sv_host
+          python3 sonos-volume/test_fake_sonos.py /tmp/sv_host /tmp/sv_work
       - name: Toolchains
         run: |
           mkdir -p tc && cd tc
@@ -56,15 +58,19 @@ jobs:
           python3 - "$B" <<'PY'
           import json, hashlib, sys
           base = sys.argv[1]
-          m = json.load(open('mantelmount-udp/manifest.json'))
           sha = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest()
-          a, b = 'dist/mantelmount-udp-plugin.tar.gz', 'dist/mantelmount-udp-plugin-v4-time64.tar.gz'
-          e = {k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage')}
-          e['download_url'] = base + '/mantelmount-udp-plugin.tar.gz'
-          e['sha256'] = sha(a)
-          e['device_definition'] = m['device_definition']
-          json.dump({'repo_name': 'MantelMount UDP plugin', 'repo_version': '1.0.0',
-                     'homepage': m['homepage'], 'plugins': [e]}, open('dist/repository.json', 'w'), indent=2)
+          plugins = []
+          for pid in ('mantelmount-udp', 'sonos-volume'):
+              m = json.load(open(pid + '/manifest.json'))
+              e = {k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage')}
+              f = 'dist/' + pid + '-plugin.tar.gz'
+              e['download_url'] = base + '/' + pid + '-plugin.tar.gz'
+              e['sha256'] = sha(f)
+              e['device_definition'] = m['device_definition']
+              plugins.append(e)
+          json.dump({'repo_name': 'MantelMount and Sonos plugins', 'repo_version': '1.0.0',
+                     'homepage': 'https://github.com/' + '${{ github.repository }}', 'plugins': plugins},
+                    open('dist/repository.json', 'w'), indent=2)
           PY
           gh release delete latest --cleanup-tag -y || true
           gh release create latest dist/*.tar.gz dist/repository.json --title "Latest build" --notes "Built from ${{ github.sha }}" --target ${{ github.sha }}

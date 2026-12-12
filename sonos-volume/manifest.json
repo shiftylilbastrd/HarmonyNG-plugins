@@ -1,0 +1,56 @@
+{
+  "id": "sonos-volume",
+  "name": "Sonos Volume (absolute set)",
+  "version": "1.0.0",
+  "author": "Harmony-NG Community",
+  "description": "Volume up/down and set-volume for Sonos players that refuse the relative volume call (the Arc, error 803). Reads the volume, then sets it.",
+  "homepage": "https://github.com/shiftylilbastrd/harmony-ng-plugin-mantelmount",
+  "min_harmony_version": "4.0.0",
+  "entrypoint": "bin/sonos_volume",
+  "files": [
+    "manifest.json",
+    "bin/sonos_volume"
+  ],
+  "device_definition": {
+    "device_type": "sonos-volume",
+    "display_name": "Sonos (volume steps)",
+    "config_fields": [
+      {
+        "key": "host",
+        "label": "Hostname / IP Address",
+        "type": "string",
+        "placeholder": "192.168.1.74"
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "type": "number",
+        "default": 1400
+      },
+      {
+        "key": "step",
+        "label": "Volume step",
+        "type": "number",
+        "default": 2
+      }
+    ],
+    "default_commands": [
+      {
+        "name": "VolumeUp",
+        "keyCode": "PLUGIN:sonos-volume:VolumeUp"
+      },
+      {
+        "name": "VolumeDown",
+        "keyCode": "PLUGIN:sonos-volume:VolumeDown"
+      },
+      {
+        "name": "SetVolume",
+        "keyCode": "PLUGIN:sonos-volume:SetVolume",
+        "range": [
+          0,
+          100
+        ]
+      }
+    ]
+  }
+}
