@@ -6,7 +6,8 @@
  *   MuteOn MuteOff Mute (toggle)              RenderingControl
  *   VolumeUp / VolumeDown   a step is GetVolume + SetVolume (config "step", default 2);
  *                           a held key repeats about 4 times a second
- *   SetVolume               value 0..100 (a command with a range: scenes and activities)
+ *   SetVolume               value 0..100 (a command with a range: scenes, MQTT, API)
+ *   Vol0 .. Vol100          a fixed volume in the name (Vol25): buttons and activities
  *
  * The volume is read and set on channel "LF" (the Arc answers there), with "Master" as fallback.
  * Rules of the Hub (docs/PLUGINS.md in harmony-ng): foreground, one poll() loop, one-shot commands
@@ -144,14 +145,21 @@ static void handle(const char *buf) {
         step(m.host, port, dir * st);
         return;
     }
-    if (plg_streq(m.command, "SetVolume")) {
-        if (!plg_once(&m) || m.value < 0 || m.value > 100) return;
+    /* "SetVolume" takes its number from value; "Vol<N>" (Vol25) carries it in its name, for buttons
+     * and activities that cannot send a value */
+    long target = m.value;
+    int named = plg_prefix(m.command, "Vol") && m.command[3];
+    for (const char *d = m.command + 3; named && *d; d++)
+        if (*d < '0' || *d > '9') named = 0;
+    if (named) target = atol(m.command + 3);
+    if (named || plg_streq(m.command, "SetVolume")) {
+        if (!plg_once(&m) || target < 0 || target > 100) return;
         const char *chan = "LF";
         if (get_volume(m.host, port, &chan) < 0) {
             printf("[-] " ID ": no volume answer from %s:%d\n", m.host, port);
             return;
         }
-        set_volume(m.host, port, chan, (int)m.value);
+        set_volume(m.host, port, chan, (int)target);
         return;
     }
     if (!plg_once(&m)) return;

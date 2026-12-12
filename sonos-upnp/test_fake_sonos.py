@@ -82,6 +82,9 @@ try:
     send('VolumeDown'); vol_is(26)
     send('VolumeUp', step=5); vol_is(31)
     send('SetVolume', value=15); vol_is(15)
+    send('Vol35'); vol_is(35); send('Vol100x'); time.sleep(0.2); assert state['vol'] == 35
+    send('Vol0'); vol_is(0)
+    send('SetVolume', value=15); vol_is(15)
     send('SetVolume', value=150); time.sleep(0.3); assert state['vol'] == 15
     send('SetVolume', 'release', value=40); time.sleep(0.3); assert state['vol'] == 15
     send('VolumeUp', host='localhost'); vol_is(17)

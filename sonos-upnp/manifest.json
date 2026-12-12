@@ -1,7 +1,7 @@
 {
   "id": "sonos-upnp",
   "name": "Sonos (UPnP, volume that works on the Arc)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harmony-NG Community",
   "description": "Sonos over local UPnP: play, pause, stop, next, previous, mute, volume up/down and set volume. Volume works on players that refuse the relative call (the Arc, error 803).",
   "homepage": "https://github.com/shiftylilbastrd/HarmonyNG-plugins",
@@ -84,6 +84,46 @@
       {
         "name": "Mute",
         "keyCode": "PLUGIN:sonos-upnp:Mute"
+      },
+      {
+        "name": "Vol5",
+        "keyCode": "PLUGIN:sonos-upnp:Vol5"
+      },
+      {
+        "name": "Vol10",
+        "keyCode": "PLUGIN:sonos-upnp:Vol10"
+      },
+      {
+        "name": "Vol15",
+        "keyCode": "PLUGIN:sonos-upnp:Vol15"
+      },
+      {
+        "name": "Vol20",
+        "keyCode": "PLUGIN:sonos-upnp:Vol20"
+      },
+      {
+        "name": "Vol25",
+        "keyCode": "PLUGIN:sonos-upnp:Vol25"
+      },
+      {
+        "name": "Vol30",
+        "keyCode": "PLUGIN:sonos-upnp:Vol30"
+      },
+      {
+        "name": "Vol35",
+        "keyCode": "PLUGIN:sonos-upnp:Vol35"
+      },
+      {
+        "name": "Vol40",
+        "keyCode": "PLUGIN:sonos-upnp:Vol40"
+      },
+      {
+        "name": "Vol45",
+        "keyCode": "PLUGIN:sonos-upnp:Vol45"
+      },
+      {
+        "name": "Vol50",
+        "keyCode": "PLUGIN:sonos-upnp:Vol50"
       }
     ]
   }
