@@ -22,7 +22,7 @@ jobs:
         run: |
           gcc -Wall -Werror -I upstream/common mantelmount-udp/mantelmount_udp.c -o /tmp/mm_host
           python3 mantelmount-udp/test_fake_mount.py /tmp/mm_host /tmp/mm_work
-          gcc -Wall -Werror -I upstream/common sonos-upnp/sonos_volume.c -o /tmp/sv_host
+          gcc -Wall -Werror -I upstream/common sonos-upnp/sonos_upnp.c -o /tmp/sv_host
           python3 sonos-upnp/test_fake_sonos.py /tmp/sv_host /tmp/sv_work
       - name: Toolchains
         run: |
