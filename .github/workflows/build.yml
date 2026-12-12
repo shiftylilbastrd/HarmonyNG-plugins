@@ -1,60 +1,40 @@
-name: build-plugin
-
+name: build
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
-
 env:
-  # Cross compiler the Harmony-NG docs name for the Hub (MIPS 24Kc, big endian, uClibc-ng)
-  TOOLCHAIN: mips32--uclibc--stable-2026.08-1
-  TOOLCHAIN_URL: https://toolchains.bootlin.com/downloads/releases/toolchains/mips32/tarballs/mips32--uclibc--stable-2026.08-1.tar.xz
-
+  UPSTREAM_SHA: 7f6e916f064c1c419f1e1f1405c261d57d970568
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Native build and test against a fake mount
+      - name: Upstream plugin.h (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: iranl/harmony-ng-plugins
+          ref: ${{ env.UPSTREAM_SHA }}
+          path: upstream
+      - name: Host build and test
         run: |
-          gcc -Wall -Wextra -Werror -Os -o mantelmount_udp_native src/mantelmount_udp.c
-          python3 -I tests/test_native.py ./mantelmount_udp_native
-
-      - name: Download the MIPS cross toolchain
+          gcc -Wall -Werror -I upstream/common mantelmount-udp/mantelmount_udp.c -o /tmp/mm_host
+          python3 mantelmount-udp/test_fake_mount.py /tmp/mm_host /tmp/mm_work
+      - name: Toolchains
         run: |
-          mkdir -p "$RUNNER_TEMP/tc"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tc.tar.xz" "$TOOLCHAIN_URL"
-          tar -xJf "$RUNNER_TEMP/tc.tar.xz" -C "$RUNNER_TEMP/tc"
-          echo "$RUNNER_TEMP/tc/$TOOLCHAIN/bin" >> "$GITHUB_PATH"
-
-      - name: Cross compile for the Hub
-        run: |
-          mkdir -p staging/bin
-          mips-buildroot-linux-uclibc-gcc -Wall -Wextra -Os -s -o staging/bin/mantelmount_udp src/mantelmount_udp.c
-          chmod +x staging/bin/mantelmount_udp
-          file staging/bin/mantelmount_udp
-          file staging/bin/mantelmount_udp | grep -q "MIPS" 
-          file staging/bin/mantelmount_udp | grep -q "MSB"
-          ls -l staging/bin/mantelmount_udp
-
-      - name: Package
-        run: |
-          cp manifest.json staging/manifest.json
-          mkdir -p dist
-          tar -czf dist/mantelmount-udp.tar.gz -C staging manifest.json bin
-          tar -tzvf dist/mantelmount-udp.tar.gz
-          size=$(stat -c %s dist/mantelmount-udp.tar.gz)
-          echo "archive: $size bytes (Hub upload limit 1 MB)"
-          test "$size" -lt 1000000
-          test "$(stat -c %s manifest.json)" -lt 32768
-          python3 -c "import json; m=json.load(open('manifest.json')); assert m['id']=='mantelmount-udp'"
-          (cd dist && sha256sum mantelmount-udp.tar.gz | tee mantelmount-udp.tar.gz.sha256)
-
+          mkdir -p tc && cd tc
+          curl -fsSL -o v4.tar.bz2 https://toolchains.bootlin.com/downloads/releases/toolchains/mips32/tarballs/mips32--uclibc--stable-2017.05-toolchains-1-1.tar.bz2
+          echo "a75aeb0f82eaeaf1989a7dfdf80219486b5ed1470c29c6f253fbcf824922c29f  v4.tar.bz2" | sha256sum -c -
+          curl -fsSL -o t64.tar.xz https://toolchains.bootlin.com/downloads/releases/toolchains/mips32/tarballs/mips32--uclibc--stable-2026.08-1.tar.xz
+          echo "bc4529aec62251d2dc59215944354b571dd8a66c4cfb17a552663f50a6d9e290  t64.tar.xz" | sha256sum -c -
+          mkdir v4 t64
+          tar -xjf v4.tar.bz2 -C v4 --strip-components=1
+          tar -xJf t64.tar.xz -C t64 --strip-components=1
+      - name: Build v4-time64 (Hub on Linux 6.18)
+        run: PLATFORM=v4-time64 TOOLCHAIN_BIN="$PWD/tc/t64/bin" ./build.sh
+      - name: Build v4
+        run: PLATFORM=v4 TOOLCHAIN_BIN="$PWD/tc/v4/bin" ./build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: mantelmount-udp
-          path: |
-            dist/mantelmount-udp.tar.gz
-            dist/mantelmount-udp.tar.gz.sha256
+          path: dist/*.tar.gz
