@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 env:
   UPSTREAM_SHA: 7f6e916f064c1c419f1e1f1405c261d57d970568
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,7 +36,37 @@ jobs:
         run: PLATFORM=v4-time64 TOOLCHAIN_BIN="$PWD/tc/t64/bin" ./build.sh
       - name: Build v4
         run: PLATFORM=v4 TOOLCHAIN_BIN="$PWD/tc/v4/bin" ./build.sh
+      - name: Binary diagnostics (as annotations)
+        run: |
+          for p in v4-time64 v4; do
+            b=build/$p/mantelmount-udp/bin/mantelmount_udp
+            R=$(ls -d $PWD/tc/$( [ $p = v4 ] && echo v4 || echo t64 )/bin/mips-buildroot-linux-uclibc-readelf)
+            echo "::notice title=readelf $p::$($R -h -l -d $b | tr '\n' '|' | cut -c1-3000) size=$(stat -c %s $b)"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: mantelmount-udp
           path: dist/*.tar.gz
+      - name: Publish release and repository.json (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          B="https://github.com/${{ github.repository }}/releases/download/latest"
+          python3 - "$B" <<'PY'
+          import json, hashlib, sys
+          base = sys.argv[1]
+          m = json.load(open('mantelmount-udp/manifest.json'))
+          sha = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest()
+          a, b = 'dist/mantelmount-udp-plugin.tar.gz', 'dist/mantelmount-udp-plugin-v4-time64.tar.gz'
+          e = {k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage')}
+          e['download_url'] = base + '/mantelmount-udp-plugin.tar.gz'
+          e['sha256'] = sha(a)
+          e['next'] = [{'version': m['version'], 'download_url': base + '/mantelmount-udp-plugin-v4-time64.tar.gz',
+                        'sha256': sha(b), 'platform': 'v4-time64'}]
+          e['device_definition'] = m['device_definition']
+          json.dump({'repo_name': 'MantelMount UDP plugin', 'repo_version': '1.0.0',
+                     'homepage': m['homepage'], 'plugins': [e]}, open('dist/repository.json', 'w'), indent=2)
+          PY
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest dist/*.tar.gz dist/repository.json --title "Latest build" --notes "Built from ${{ github.sha }}" --target ${{ github.sha }}
