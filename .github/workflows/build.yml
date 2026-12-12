@@ -22,8 +22,8 @@ jobs:
         run: |
           gcc -Wall -Werror -I upstream/common mantelmount-udp/mantelmount_udp.c -o /tmp/mm_host
           python3 mantelmount-udp/test_fake_mount.py /tmp/mm_host /tmp/mm_work
-          gcc -Wall -Werror -I upstream/common sonos-volume/sonos_volume.c -o /tmp/sv_host
-          python3 sonos-volume/test_fake_sonos.py /tmp/sv_host /tmp/sv_work
+          gcc -Wall -Werror -I upstream/common sonos-upnp/sonos_volume.c -o /tmp/sv_host
+          python3 sonos-upnp/test_fake_sonos.py /tmp/sv_host /tmp/sv_work
       - name: Toolchains
         run: |
           mkdir -p tc && cd tc
@@ -60,7 +60,7 @@ jobs:
           base = sys.argv[1]
           sha = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest()
           plugins = []
-          for pid in ('mantelmount-udp', 'sonos-volume'):
+          for pid in ('mantelmount-udp', 'sonos-upnp'):
               m = json.load(open(pid + '/manifest.json'))
               e = {k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage')}
               f = 'dist/' + pid + '-plugin.tar.gz'

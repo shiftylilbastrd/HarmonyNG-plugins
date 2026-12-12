@@ -1,18 +1,19 @@
-/* sonos-volume: volume up/down and "set volume" for a Sonos speaker (tested on an Arc), over
- * its local UPnP control (HTTP, port 1400).
+/* sonos-upnp: a Sonos speaker (tested on an Arc) over its local UPnP control (HTTP, port 1400):
+ * the same commands as the Hub's Sonos template, with a volume that works on players that refuse
+ * the relative volume call (the Arc answers UPnP error 803).
  *
- * Some Sonos players (the Arc) refuse the relative volume call (UPnP error 803) but accept an
- * absolute SetVolume. So a step reads the volume and sets it again: GetVolume + SetVolume.
- * The speaker answers on the channel "LF" (some also on "Master"): LF is tried first.
- *
- *   VolumeUp / VolumeDown   step (config "step", default 2); a held key repeats about 4 times a second
+ *   Play Pause Stop NextTrack PreviousTrack   AVTransport
+ *   MuteOn MuteOff Mute (toggle)              RenderingControl
+ *   VolumeUp / VolumeDown   a step is GetVolume + SetVolume (config "step", default 2);
+ *                           a held key repeats about 4 times a second
  *   SetVolume               value 0..100 (a command with a range: scenes and activities)
  *
+ * The volume is read and set on channel "LF" (the Arc answers there), with "Master" as fallback.
  * Rules of the Hub (docs/PLUGINS.md in harmony-ng): foreground, one poll() loop, one-shot commands
  * act on tap or press only. Nothing is written to flash. */
 #include "plugin.h"
 
-#define ID "sonos-volume"
+#define ID "sonos-upnp"
 #define DEFAULT_PORT 1400
 #define DEFAULT_STEP 2
 #define REPEAT_MS 250
@@ -20,21 +21,61 @@
 
 static uint64_t s_last_step;
 
-/* One RenderingControl action. Returns the HTTP status, -1 without an answer. */
-static int soap(const char *host, int port, const char *action, const char *chan, const char *extra,
-                char *resp, size_t sz) {
-    char body[640], hdr[256];
+/* One UPnP action of service "RenderingControl" or "AVTransport". inner: the arguments after
+ * InstanceID. Returns the HTTP status, -1 without an answer. */
+static int soap_svc(const char *host, int port, const char *svc, const char *action, const char *inner,
+                    char *resp, size_t sz) {
+    char body[800], hdr[256], path[64];
     snprintf(body, sizeof(body),
              "<?xml version=\"1.0\" encoding=\"utf-8\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
              "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
-             "<u:%s xmlns:u=\"urn:schemas-upnp-org:service:RenderingControl:1\"><InstanceID>0</InstanceID>"
-             "<Channel>%s</Channel>%s</u:%s></s:Body></s:Envelope>",
-             action, chan, extra, action);
+             "<u:%s xmlns:u=\"urn:schemas-upnp-org:service:%s:1\"><InstanceID>0</InstanceID>%s</u:%s></s:Body></s:Envelope>",
+             action, svc, inner, action);
     snprintf(hdr, sizeof(hdr),
              "Content-Type: text/xml; charset=\"utf-8\"\r\n"
-             "SOAPACTION: \"urn:schemas-upnp-org:service:RenderingControl:1#%s\"\r\n",
-             action);
-    return plg_http(host, port, "POST", "/MediaRenderer/RenderingControl/Control", hdr, body, resp, sz, HTTP_MS);
+             "SOAPACTION: \"urn:schemas-upnp-org:service:%s:1#%s\"\r\n",
+             svc, action);
+    snprintf(path, sizeof(path), "/MediaRenderer/%s/Control", svc);
+    return plg_http(host, port, "POST", path, hdr, body, resp, sz, HTTP_MS);
+}
+
+static int soap(const char *host, int port, const char *action, const char *chan, const char *extra,
+                char *resp, size_t sz) {
+    char inner[160];
+    snprintf(inner, sizeof(inner), "<Channel>%s</Channel>%s", chan, extra);
+    return soap_svc(host, port, "RenderingControl", action, inner, resp, sz);
+}
+
+/* Transport and mute commands: 1 when handled (done or failed), 0 when not one of them */
+static int simple_command(const char *host, int port, const char *cmd) {
+    static const struct { const char *name, *action, *args; } av[] = {
+        { "Play", "Play", "<Speed>1</Speed>" }, { "Pause", "Pause", "" }, { "Stop", "Stop", "" },
+        { "NextTrack", "Next", "" }, { "PreviousTrack", "Previous", "" },
+    };
+    char resp[1024];
+    for (size_t i = 0; i < sizeof(av) / sizeof(av[0]); i++) {
+        if (!plg_streq(cmd, av[i].name)) continue;
+        int code = soap_svc(host, port, "AVTransport", av[i].action, av[i].args, resp, sizeof(resp));
+        printf("[*] " ID ": %s -> %s:%d (HTTP %d)\n", cmd, host, port, code);
+        return 1;
+    }
+    int mute = -1;
+    if (plg_streq(cmd, "MuteOn")) mute = 1;
+    else if (plg_streq(cmd, "MuteOff")) mute = 0;
+    else if (plg_streq(cmd, "Mute")) {
+        if (soap(host, port, "GetMute", "Master", "", resp, sizeof(resp)) != 200) {
+            printf("[-] " ID ": no mute answer from %s:%d\n", host, port);
+            return 1;
+        }
+        const char *p = strstr(resp, "<CurrentMute>");
+        mute = p && p[13] == '1' ? 0 : 1;
+    }
+    if (mute < 0) return 0;
+    char extra[64];
+    snprintf(extra, sizeof(extra), "<DesiredMute>%d</DesiredMute>", mute);
+    int code = soap(host, port, "SetMute", "Master", extra, resp, sizeof(resp));
+    printf("[*] " ID ": mute %d -> %s:%d (HTTP %d)\n", mute, host, port, code);
+    return 1;
 }
 
 /* The current volume 0..100, -1 when the speaker does not say. *chan: the channel that answered. */
@@ -113,7 +154,8 @@ static void handle(const char *buf) {
         set_volume(m.host, port, chan, (int)m.value);
         return;
     }
-    printf("[-] " ID ": unknown command '%s'\n", m.command);
+    if (!plg_once(&m)) return;
+    if (!simple_command(m.host, port, m.command)) printf("[-] " ID ": unknown command '%s'\n", m.command);
 }
 
 int main(int argc, char **argv) {

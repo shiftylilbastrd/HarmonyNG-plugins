@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""End-to-end check of the sonos-volume plugin against a fake Sonos (HTTP on 127.0.0.1).
+"""End-to-end check of the sonos-upnp plugin against a fake Sonos (HTTP on 127.0.0.1).
 
-  gcc -I <common> sonos_volume.c -o <bin> && python3 test_fake_sonos.py <bin> <work dir>
+  gcc -I <common> sonos_upnp.c -o <bin> && python3 test_fake_sonos.py <bin> <work dir>
 """
 import os, re, socket, subprocess, sys, threading, time, json, http.server
 
 BIN, WORK = sys.argv[1], sys.argv[2]
 os.makedirs(WORK, exist_ok=True)
 SOCK = os.path.join(WORK, 'sonos.sock')
-state = {'vol': 26, 'calls': []}
+state = {'vol': 26, 'calls': [], 'acts': [], 'mute': 0}
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -18,7 +18,9 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers['Content-Length'])).decode()
         act = self.headers['SOAPACTION'].strip('"').split('#')[1]
-        chan = re.search(r'<Channel>(\w+)</Channel>', body).group(1)
+        m = re.search(r'<Channel>(\w+)</Channel>', body)
+        chan = m.group(1) if m else ''
+        state['acts'].append((self.path.split('/')[2], act))
         if act == 'SetRelativeVolume' or chan == 'Master' and act == 'GetVolume':
             self.send_response(500)  # like the Arc: UPnP error 803
             self.send_header('Content-Length', '0')
@@ -28,6 +30,10 @@ class H(http.server.BaseHTTPRequestHandler):
         if act == 'SetVolume':
             state['vol'] = int(re.search(r'<DesiredVolume>(\d+)<', body).group(1))
             state['calls'].append(state['vol'])
+        elif act == 'SetMute':
+            state['mute'] = int(re.search(r'<DesiredMute>(\d)<', body).group(1))
+        elif act == 'GetMute':
+            out = f"<CurrentMute>{state['mute']}</CurrentMute>"
         elif act == 'GetVolume':
             out = f"<CurrentVolume>{state['vol']}</CurrentVolume>"
         data = f'<s:Envelope><s:Body><u:{act}Response>{out}</u:{act}Response></s:Body></s:Envelope>'.encode()
@@ -57,7 +63,7 @@ def send(command, action='tap', value=0, ts=None, host='127.0.0.1', step=None):
     cfg = {'host': host, 'port': PORT}
     if step:
         cfg['step'] = step
-    msg = {'plugin_id': 'sonos-volume', 'command': command, 'action': action, 'value': value,
+    msg = {'plugin_id': 'sonos-upnp', 'command': command, 'action': action, 'value': value,
            'ts': mono_ms() if ts is None else ts, 'config': cfg}
     out.sendto(json.dumps(msg, separators=(',', ':')).encode(), SOCK)
 
@@ -94,6 +100,18 @@ try:
     send('VolumeUp', 'release')
     time.sleep(0.4)
     assert 24 <= state['vol'] <= 30, state['vol']
+    # the template's commands
+    for cmd, svc, act in [('Play', 'AVTransport', 'Play'), ('Pause', 'AVTransport', 'Pause'), ('Stop', 'AVTransport', 'Stop'),
+                          ('NextTrack', 'AVTransport', 'Next'), ('PreviousTrack', 'AVTransport', 'Previous')]:
+        state['acts'].clear()
+        send(cmd)
+        time.sleep(0.3)
+        assert state['acts'] == [(svc, act)], (cmd, state['acts'])
+    state['acts'].clear(); send('Play', 'release'); time.sleep(0.2); assert not state['acts']
+    send('MuteOn'); time.sleep(0.3); assert state['mute'] == 1
+    send('MuteOff'); time.sleep(0.3); assert state['mute'] == 0
+    send('Mute'); time.sleep(0.3); assert state['mute'] == 1
+    send('Mute'); time.sleep(0.3); assert state['mute'] == 0
     out.sendto(b'', SOCK)
     time.sleep(0.1)
     assert proc.poll() is None
