@@ -1,7 +1,7 @@
 {
   "id": "sonos-upnp",
   "name": "Sonos (UPnP, volume that works on the Arc)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Harmony-NG Community",
   "description": "Sonos over local UPnP: play, pause, stop, next, previous, mute, volume up/down and set volume. Volume works on players that refuse the relative call (the Arc, error 803).",
   "homepage": "https://github.com/shiftylilbastrd/HarmonyNG-plugins",
@@ -32,6 +32,12 @@
         "label": "Volume step",
         "type": "number",
         "default": 2
+      },
+      {
+        "key": "default_volume",
+        "label": "Default volume (0-100)",
+        "type": "number",
+        "default": 20
       }
     ],
     "default_commands": [
@@ -78,6 +84,10 @@
           0,
           100
         ]
+      },
+      {
+        "name": "DefaultVolume",
+        "keyCode": "PLUGIN:sonos-upnp:DefaultVolume"
       }
     ],
     "optional_commands": [

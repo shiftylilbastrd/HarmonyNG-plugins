@@ -59,8 +59,10 @@ def mono_ms():
     return int(time.clock_gettime(time.CLOCK_MONOTONIC) * 1000)
 
 
-def send(command, action='tap', value=0, ts=None, host='127.0.0.1', step=None):
+def send(command, action='tap', value=0, ts=None, host='127.0.0.1', step=None, dv=None):
     cfg = {'host': host, 'port': PORT}
+    if dv is not None:
+        cfg['default_volume'] = dv
     if step:
         cfg['step'] = step
     msg = {'plugin_id': 'sonos-upnp', 'command': command, 'action': action, 'value': value,
@@ -82,6 +84,9 @@ try:
     send('VolumeDown'); vol_is(26)
     send('VolumeUp', step=5); vol_is(31)
     send('SetVolume', value=15); vol_is(15)
+    send('DefaultVolume', dv=22); vol_is(22)
+    send('DefaultVolume'); time.sleep(0.2); assert state['vol'] == 22
+    send('DefaultVolume', dv=140); time.sleep(0.2); assert state['vol'] == 22
     send('Vol35'); vol_is(35); send('Vol100x'); time.sleep(0.2); assert state['vol'] == 35
     send('Vol0'); vol_is(0)
     send('SetVolume', value=15); vol_is(15)

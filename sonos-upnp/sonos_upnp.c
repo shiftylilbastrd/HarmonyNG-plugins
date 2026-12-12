@@ -7,6 +7,7 @@
  *   VolumeUp / VolumeDown   a step is GetVolume + SetVolume (config "step", default 2);
  *                           a held key repeats about 4 times a second
  *   SetVolume               value 0..100 (a command with a range: scenes, MQTT, API)
+ *   DefaultVolume           sets the volume of the device's default_volume setting
  *   Vol0 .. Vol100          a fixed volume in the name (Vol25): buttons and activities
  *
  * The volume is read and set on channel "LF" (the Arc answers there), with "Master" as fallback.
@@ -152,7 +153,16 @@ static void handle(const char *buf) {
     for (const char *d = m.command + 3; named && *d; d++)
         if (*d < '0' || *d > '9') named = 0;
     if (named) target = atol(m.command + 3);
-    if (named || plg_streq(m.command, "SetVolume")) {
+    int dflt = plg_streq(m.command, "DefaultVolume");
+    if (dflt) {
+        /* the device's own default volume setting (0..100); not set: nothing to do */
+        target = plg_json_int(buf, "default_volume", -1);
+        if (target < 0 || target > 100) {
+            printf("[-] " ID ": DefaultVolume ignored: set the device's Default volume (0-100)\n");
+            return;
+        }
+    }
+    if (dflt || named || plg_streq(m.command, "SetVolume")) {
         if (!plg_once(&m) || target < 0 || target > 100) return;
         const char *chan = "LF";
         if (get_volume(m.host, port, &chan) < 0) {
