@@ -1,0 +1,55 @@
+{
+  "id": "xbox-power",
+  "name": "Xbox Power On",
+  "version": "1.0.0",
+  "author": "Harmony-NG Community",
+  "description": "Turn on an Xbox One or Series X|S over the network (SmartGlass power-on packet). The console must be in Instant-On mode. Power off is not supported.",
+  "homepage": "https://github.com/shiftylilbastrd/HarmonyNG-plugins",
+  "min_harmony_version": "4.0.0",
+  "entrypoint": "bin/xbox_power",
+  "files": [
+    "manifest.json",
+    "bin/xbox_power"
+  ],
+  "pairing": {
+    "supported": true,
+    "type": "confirm",
+    "requires_host": true,
+    "timeout_s": 10,
+    "title": "Find the Xbox",
+    "button_label": "Find Xbox",
+    "description": "The Hub asks the console for its Live ID over the network.",
+    "host_label": "Console IP Address",
+    "instructions": "Turn the Xbox on, then press Find Xbox. The Live ID fills in; save the device."
+  },
+  "device_definition": {
+    "device_type": "xbox",
+    "display_name": "Xbox (power on)",
+    "config_fields": [
+      {
+        "key": "host",
+        "label": "Hostname / IP Address",
+        "type": "string",
+        "placeholder": "192.168.1.60"
+      },
+      {
+        "key": "live_id",
+        "label": "Live ID (filled by Find Xbox)",
+        "type": "string",
+        "placeholder": "FD00XXXXXXXXXXXX"
+      },
+      {
+        "key": "port",
+        "label": "UDP Port",
+        "type": "number",
+        "default": 5050
+      }
+    ],
+    "default_commands": [
+      {
+        "name": "PowerOn",
+        "keyCode": "PLUGIN:xbox-power:PowerOn"
+      }
+    ]
+  }
+}

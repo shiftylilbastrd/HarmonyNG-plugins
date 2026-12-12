@@ -16,7 +16,7 @@ else
 fi
 [ "$CC_PLATFORM" = "$PLATFORM" ] || { echo "[!] toolchain builds $CC_PLATFORM, not $PLATFORM" >&2; exit 1; }
 SUFFIX=""; [ "$PLATFORM" = v4 ] || SUFFIX="-$PLATFORM"
-for P in mantelmount-udp sonos-upnp; do
+for P in mantelmount-udp sonos-upnp xbox-power; do
     B=${P//-/_}
     STAGE="$HERE/build/$PLATFORM/$P"
     rm -rf "$STAGE"; mkdir -p "$STAGE/bin" "$HERE/dist"
