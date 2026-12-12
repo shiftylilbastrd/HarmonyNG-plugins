@@ -1,0 +1,5 @@
+build/
+dist/
+staging/
+*.tar.gz
+mantelmount_udp

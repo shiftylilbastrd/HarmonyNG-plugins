@@ -1,0 +1,60 @@
+name: build-plugin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Cross compiler the Harmony-NG docs name for the Hub (MIPS 24Kc, big endian, uClibc-ng)
+  TOOLCHAIN: mips32--uclibc--stable-2026.08-1
+  TOOLCHAIN_URL: https://toolchains.bootlin.com/downloads/releases/toolchains/mips32/tarballs/mips32--uclibc--stable-2026.08-1.tar.xz
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Native build and test against a fake mount
+        run: |
+          gcc -Wall -Wextra -Werror -Os -o mantelmount_udp_native src/mantelmount_udp.c
+          python3 -I tests/test_native.py ./mantelmount_udp_native
+
+      - name: Download the MIPS cross toolchain
+        run: |
+          mkdir -p "$RUNNER_TEMP/tc"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tc.tar.xz" "$TOOLCHAIN_URL"
+          tar -xJf "$RUNNER_TEMP/tc.tar.xz" -C "$RUNNER_TEMP/tc"
+          echo "$RUNNER_TEMP/tc/$TOOLCHAIN/bin" >> "$GITHUB_PATH"
+
+      - name: Cross compile for the Hub
+        run: |
+          mkdir -p staging/bin
+          mips-buildroot-linux-uclibc-gcc -Wall -Wextra -Os -s -o staging/bin/mantelmount_udp src/mantelmount_udp.c
+          chmod +x staging/bin/mantelmount_udp
+          file staging/bin/mantelmount_udp
+          file staging/bin/mantelmount_udp | grep -q "MIPS" 
+          file staging/bin/mantelmount_udp | grep -q "MSB"
+          ls -l staging/bin/mantelmount_udp
+
+      - name: Package
+        run: |
+          cp manifest.json staging/manifest.json
+          mkdir -p dist
+          tar -czf dist/mantelmount-udp.tar.gz -C staging manifest.json bin
+          tar -tzvf dist/mantelmount-udp.tar.gz
+          size=$(stat -c %s dist/mantelmount-udp.tar.gz)
+          echo "archive: $size bytes (Hub upload limit 1 MB)"
+          test "$size" -lt 1000000
+          test "$(stat -c %s manifest.json)" -lt 32768
+          python3 -c "import json; m=json.load(open('manifest.json')); assert m['id']=='mantelmount-udp'"
+          (cd dist && sha256sum mantelmount-udp.tar.gz | tee mantelmount-udp.tar.gz.sha256)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mantelmount-udp
+          path: |
+            dist/mantelmount-udp.tar.gz
+            dist/mantelmount-udp.tar.gz.sha256
