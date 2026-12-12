@@ -62,8 +62,6 @@ jobs:
           e = {k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage')}
           e['download_url'] = base + '/mantelmount-udp-plugin.tar.gz'
           e['sha256'] = sha(a)
-          e['next'] = [{'version': m['version'], 'download_url': base + '/mantelmount-udp-plugin-v4-time64.tar.gz',
-                        'sha256': sha(b), 'platform': 'v4-time64'}]
           e['device_definition'] = m['device_definition']
           json.dump({'repo_name': 'MantelMount UDP plugin', 'repo_version': '1.0.0',
                      'homepage': m['homepage'], 'plugins': [e]}, open('dist/repository.json', 'w'), indent=2)

@@ -11,17 +11,6 @@
     "manifest.json",
     "bin/mantelmount_udp"
   ],
-  "pairing": {
-    "supported": true,
-    "type": "confirm",
-    "requires_host": true,
-    "timeout_s": 5,
-    "title": "Check the mount",
-    "button_label": "Check",
-    "description": "The Hub asks the mount for its status over UDP.",
-    "host_label": "Mount IP Address",
-    "instructions": "Make sure the mount is powered and on the network, then press Check."
-  },
   "device_definition": {
     "device_type": "mantelmount",
     "display_name": "MantelMount MM860",
