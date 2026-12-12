@@ -13,7 +13,7 @@
   ],
   "pairing": {
     "supported": true,
-    "type": "listen",
+    "type": "confirm",
     "requires_host": true,
     "timeout_s": 5,
     "title": "Check the mount",
