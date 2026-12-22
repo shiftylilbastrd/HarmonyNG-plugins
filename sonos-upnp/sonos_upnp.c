@@ -6,11 +6,10 @@
  *   MuteOn MuteOff Mute (toggle)              RenderingControl
  *   VolumeUp / VolumeDown   a step is GetVolume + SetVolume (config "step", default 2);
  *                           a held key repeats about 4 times a second
- *   SetVolume               value 0..100 (a command with a range: scenes, MQTT, API)
  *   DefaultVolume           sets the volume of the device's default_volume setting
- *   Vol0 .. Vol100          a fixed volume in the name (Vol25): buttons and activities
  *
- * The volume is read and set on channel "LF" (the Arc answers there), with "Master" as fallback.
+ * The volume is read on channel "Master", with "LF" as fallback (a speaker that refuses the Master
+ * read), and always set on "Master": LF and RF are the levels of each side (balance), not the volume.
  * Rules of the Hub (docs/PLUGINS.md in harmony-ng): foreground, one poll() loop, one-shot commands
  * act on tap or press only. Nothing is written to flash. */
 #include "plugin.h"
@@ -82,7 +81,7 @@ static int simple_command(const char *host, int port, const char *cmd) {
 
 /* The current volume 0..100, -1 when the speaker does not say. *chan: the channel that answered. */
 static int get_volume(const char *host, int port, const char **chan) {
-    static const char *const chans[] = { "LF", "Master" };
+    static const char *const chans[] = { "Master", "LF" };
     char resp[1024];
     for (int i = 0; i < 2; i++) {
         if (soap(host, port, "GetVolume", chans[i], "", resp, sizeof(resp)) != 200) continue;
@@ -112,7 +111,7 @@ static int set_volume(const char *host, int port, const char *chan, int v) {
 }
 
 static void step(const char *host, int port, int delta) {
-    const char *chan = "LF";
+    const char *chan = "Master";
     int v = get_volume(host, port, &chan);
     if (v < 0) {
         printf("[-] " ID ": no volume answer from %s:%d\n", host, port);
@@ -121,7 +120,7 @@ static void step(const char *host, int port, int delta) {
     int n = v + delta;
     if (n < 0) n = 0;
     if (n > 100) n = 100;
-    if (n != v) set_volume(host, port, chan, n);
+    if (n != v) set_volume(host, port, "Master", n);
 }
 
 static void handle(const char *buf) {
@@ -146,30 +145,20 @@ static void handle(const char *buf) {
         step(m.host, port, dir * st);
         return;
     }
-    /* "SetVolume" takes its number from value; "Vol<N>" (Vol25) carries it in its name, for buttons
-     * and activities that cannot send a value */
-    long target = m.value;
-    int named = plg_prefix(m.command, "Vol") && m.command[3];
-    for (const char *d = m.command + 3; named && *d; d++)
-        if (*d < '0' || *d > '9') named = 0;
-    if (named) target = atol(m.command + 3);
-    int dflt = plg_streq(m.command, "DefaultVolume");
-    if (dflt) {
+    if (plg_streq(m.command, "DefaultVolume")) {
         /* the device's own default volume setting (0..100); not set: nothing to do */
-        target = plg_json_int(buf, "default_volume", -1);
+        long target = plg_json_int(buf, "default_volume", -1);
         if (target < 0 || target > 100) {
             printf("[-] " ID ": DefaultVolume ignored: set the device's Default volume (0-100)\n");
             return;
         }
-    }
-    if (dflt || named || plg_streq(m.command, "SetVolume")) {
-        if (!plg_once(&m) || target < 0 || target > 100) return;
-        const char *chan = "LF";
+        if (!plg_once(&m)) return;
+        const char *chan = "Master";
         if (get_volume(m.host, port, &chan) < 0) {
             printf("[-] " ID ": no volume answer from %s:%d\n", m.host, port);
             return;
         }
-        set_volume(m.host, port, chan, (int)target);
+        set_volume(m.host, port, "Master", (int)target);
         return;
     }
     if (!plg_once(&m)) return;
