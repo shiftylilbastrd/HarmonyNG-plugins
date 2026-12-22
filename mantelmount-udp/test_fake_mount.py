@@ -113,6 +113,21 @@ try:
     expect('MMJ0', wait=2.0)
     expect_none()
 
+    # a Hub button that sends the same jog as a tap on every repeat, 700 ms apart (longer than the
+    # hold deadline): the first gap stops and restarts it once, then the deadline follows the gap
+    send('JogDown', 'tap')
+    expect('MMJ4')
+    expect('MMJ0', wait=1.0)
+    time.sleep(0.1)
+    send('JogDown', 'tap')
+    expect('MMJ4')
+    for _ in range(3):
+        time.sleep(0.7)
+        send('JogDown', 'tap')
+        expect_none(0.1)
+    expect('MMJ0', wait=2.5)
+    expect_none()
+
     # an empty datagram does not kill the daemon
     out.sendto(b'', SOCK)
     time.sleep(0.1)
