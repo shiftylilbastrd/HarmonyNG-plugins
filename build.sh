@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cross-compile and package mantelmount-udp for the Hub (MIPS32 big-endian uClibc).
+# Cross-compile and package sonos-upnp and xbox-power for the Hub (MIPS32 big-endian uClibc).
 #   PLATFORM=v4|v4-time64  TOOLCHAIN_BIN=<bootlin bin dir>  COMMON=<dir with plugin.h>  ./build.sh
 # Mirrors upstream build_plugins.sh: the toolchain's C library decides the platform, the
 # manifest gets "platform" only in the archive, archives are reproducible.
@@ -16,7 +16,7 @@ else
 fi
 [ "$CC_PLATFORM" = "$PLATFORM" ] || { echo "[!] toolchain builds $CC_PLATFORM, not $PLATFORM" >&2; exit 1; }
 SUFFIX=""; [ "$PLATFORM" = v4 ] || SUFFIX="-$PLATFORM"
-for P in mantelmount-udp sonos-upnp xbox-power; do
+for P in sonos-upnp xbox-power; do
     B=${P//-/_}
     STAGE="$HERE/build/$PLATFORM/$P"
     rm -rf "$STAGE"; mkdir -p "$STAGE/bin" "$HERE/dist"

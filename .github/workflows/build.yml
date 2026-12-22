@@ -20,8 +20,6 @@ jobs:
           path: upstream
       - name: Host build and test
         run: |
-          gcc -Wall -Werror -I upstream/common mantelmount-udp/mantelmount_udp.c -o /tmp/mm_host
-          python3 mantelmount-udp/test_fake_mount.py /tmp/mm_host /tmp/mm_work
           gcc -Wall -Werror -I upstream/common sonos-upnp/sonos_upnp.c -o /tmp/sv_host
           python3 sonos-upnp/test_fake_sonos.py /tmp/sv_host /tmp/sv_work
           gcc -Wall -Werror -I upstream/common xbox-power/xbox_power.c -o /tmp/xb_host
@@ -43,13 +41,13 @@ jobs:
       - name: Binary diagnostics (as annotations)
         run: |
           for p in v4-time64 v4; do
-            b=build/$p/mantelmount-udp/bin/mantelmount_udp
+            b=build/$p/sonos-upnp/bin/sonos_upnp
             R=$(ls -d $PWD/tc/$( [ $p = v4 ] && echo v4 || echo t64 )/bin/mips-buildroot-linux-uclibc-readelf)
             echo "::notice title=readelf $p::$($R -h -l -d $b | tr '\n' '|' | cut -c1-3000) size=$(stat -c %s $b)"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: mantelmount-udp
+          name: plugins
           path: dist/*.tar.gz
       - name: Publish release and repository.json (main only)
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -62,7 +60,7 @@ jobs:
           base = sys.argv[1]
           sha = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest()
           plugins = []
-          for pid in ('mantelmount-udp', 'sonos-upnp', 'xbox-power'):
+          for pid in ('sonos-upnp', 'xbox-power'):
               m = json.load(open(pid + '/manifest.json'))
               e = {k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage')}
               f = 'dist/' + pid + '-plugin.tar.gz'
@@ -70,7 +68,7 @@ jobs:
               e['sha256'] = sha(f)
               e['device_definition'] = m['device_definition']
               plugins.append(e)
-          json.dump({'repo_name': 'MantelMount and Sonos plugins', 'repo_version': '1.0.0',
+          json.dump({'repo_name': 'Sonos and Xbox plugins', 'repo_version': '1.0.0',
                      'homepage': 'https://github.com/' + '${{ github.repository }}', 'plugins': plugins},
                     open('dist/repository.json', 'w'), indent=2)
           PY
